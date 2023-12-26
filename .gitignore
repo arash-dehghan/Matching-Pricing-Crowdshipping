@@ -1,3 +1,4 @@
 data/datasets/*
 data/generations/*
+data/plots/*
 .DS_Store

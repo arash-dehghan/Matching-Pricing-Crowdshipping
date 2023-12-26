@@ -76,7 +76,7 @@ class Data():
 		plot_scatter(1, x_orders, y_orders, order_probabilities, f'Order Distribution: t={time}')
 		plot_scatter(2, x_customers, y_customers, customer_probabilities, f'Customer Distribution: t={time}')
 		plt.tight_layout(pad=1.0)
-		plt.savefig(f'{self.data}_location_distributions.pdf')
+		plt.savefig(f'plots/{self.data}_location_distributions.pdf')
 		# plt.show()
 		plt.close()
 	
@@ -97,7 +97,7 @@ class Data():
 		plt.gca().set_facecolor('#f2f2f2')
 		plt.grid(True, linestyle='--', color='grey', alpha=0.5)
 		plt.tight_layout(pad=1.0)
-		plt.savefig(f'arrival_distributions.pdf')
+		plt.savefig(f'plots/arrival_distributions.pdf')
 		# plt.show()
 		plt.close()
 
@@ -113,7 +113,7 @@ if __name__ == '__main__':
 	parser.add_argument('-customer_alpha', '--customer_alpha', type=int, default=3)
 	parser.add_argument('-order_beta', '--order_beta', type=int, default=2)
 	parser.add_argument('-customer_beta', '--customer_beta', type=int, default=2)
-	parser.add_argument('-plotting', '--plotting', type=int, default=0)
+	parser.add_argument('-plotting', '--plotting', type=int, default=1)
 	parser.add_argument('-fontsize', '--fontsize', type=int, default=10)
 	parser.add_argument('-seed', '--seed', type=int , default=1)
 	args = parser.parse_args()
@@ -123,6 +123,8 @@ if __name__ == '__main__':
 	filename = f'{args.data}_{args.epoch_length}_{args.horizon_length}_{args.dead_period}_{args.seed}'
 
 	if prep.plotting:
+		if not os.path.exists(f'plots'):
+			os.makedirs(f'plots')
 		prep.plot_location_distributions()
 		prep.plot_arrival_distributions()
 
