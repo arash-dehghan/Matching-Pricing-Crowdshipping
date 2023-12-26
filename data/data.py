@@ -5,12 +5,12 @@ import numpy
 import pandas as pd
 import matplotlib.pyplot as plt
 import ast
+from Generator import Generator
 
 class Data():
 	def __init__(self, initial_vars):
 		for key in initial_vars:
 			setattr(self, key, initial_vars[key])
-
 		self.travel_data = self.load_travel_data()
 		self.coordinate_data = self.load_coordinate_data()
 		self.order_location_distribution = self.get_location_distribution_poisson()
@@ -117,12 +117,18 @@ if __name__ == '__main__':
 	args = parser.parse_args()
 
 	np = numpy.random.RandomState(args.seed)
-
 	prep = Data(vars(args))
+	filename = f'{args.data}_{args.epoch_length}_{args.horizon_length}_{args.dead_period}_{args.seed}'
 
 	if prep.plotting:
 		prep.plot_location_distributions()
 		prep.plot_arrival_distributions()
+
+	G = Generator(prep.order_location_distribution, prep.customer_location_distribution, prep.order_arrival_distribution, prep.customer_arrival_distribution, args.seed)
+
+	x = G.get_orders(90)
+
+	print(x)
 
 	### TODO ###
 	# Define name of files to be created for data generation (i.e., what information should be included)
