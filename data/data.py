@@ -123,8 +123,8 @@ if __name__ == '__main__':
 	filename = f'{args.data}_{args.epoch_length}_{args.horizon_length}_{args.dead_period}_{args.seed}'
 
 	if prep.plotting:
-		if not os.path.exists(f'plots'):
-			os.makedirs(f'plots')
+		if not os.path.exists('plots'):
+			os.makedirs('plots')
 		prep.plot_location_distributions()
 		prep.plot_arrival_distributions()
 
