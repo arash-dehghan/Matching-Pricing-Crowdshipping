@@ -5,6 +5,8 @@ import numpy
 import pandas as pd
 import matplotlib.pyplot as plt
 import ast
+import os
+import pickle
 from Generator import Generator
 
 class Data():
@@ -111,7 +113,7 @@ if __name__ == '__main__':
 	parser.add_argument('-customer_alpha', '--customer_alpha', type=int, default=3)
 	parser.add_argument('-order_beta', '--order_beta', type=int, default=2)
 	parser.add_argument('-customer_beta', '--customer_beta', type=int, default=2)
-	parser.add_argument('-plotting', '--plotting', type=int, default=1)
+	parser.add_argument('-plotting', '--plotting', type=int, default=0)
 	parser.add_argument('-fontsize', '--fontsize', type=int, default=10)
 	parser.add_argument('-seed', '--seed', type=int , default=1)
 	args = parser.parse_args()
@@ -124,14 +126,14 @@ if __name__ == '__main__':
 		prep.plot_location_distributions()
 		prep.plot_arrival_distributions()
 
-	G = Generator(prep.order_location_distribution, prep.customer_location_distribution, prep.order_arrival_distribution, prep.customer_arrival_distribution, args.seed)
+	G = Generator(prep.order_location_distribution, prep.customer_location_distribution, prep.order_arrival_distribution, prep.customer_arrival_distribution, args.horizon_length, args.epoch_length, args.seed)
 
-	x = G.get_orders(90)
+	if not os.path.exists(f'generations/{filename}'):
+		os.makedirs(f'generations/{filename}')
 
-	print(x)
+	with open(f'generations/{filename}/data_{filename}.pickle', 'wb') as handle:
+		pickle.dump(G, handle, protocol=pickle.HIGHEST_PROTOCOL)
 
-	### TODO ###
-	# Define name of files to be created for data generation (i.e., what information should be included)
-	# Create data generator to generate orders and customers
 
+		
 	 
