@@ -103,7 +103,7 @@ class Data():
 
 if __name__ == '__main__':
 	parser = argparse.ArgumentParser()
-	parser.add_argument('-data', '--data', type=str, choices=['Bangalore', 'Chicago', 'Brooklyn', 'Iowa'], default='Iowa')
+	parser.add_argument('-data', '--data', type=str, choices=['Bangalore', 'Chicago', 'Brooklyn', 'Iowa'], default='Brooklyn')
 	parser.add_argument('-epoch_length', '--epoch_length', type=int, default=5)
 	parser.add_argument('-horizon_length', '--horizon_length', type=int, default=10 * 60)
 	parser.add_argument('-dead_period', '--dead_period', type=int, default=2 * 60)
@@ -128,7 +128,7 @@ if __name__ == '__main__':
 		prep.plot_location_distributions()
 		prep.plot_arrival_distributions()
 
-	G = Generator(prep.order_location_distribution, prep.customer_location_distribution, prep.order_arrival_distribution, prep.customer_arrival_distribution, args.horizon_length, args.epoch_length, args.seed)
+	G = Generator(prep.travel_data, prep.order_location_distribution, prep.customer_location_distribution, prep.order_arrival_distribution, prep.customer_arrival_distribution, args.horizon_length, args.epoch_length, args.seed)
 
 	if not os.path.exists(f'generations/{filename}'):
 		os.makedirs(f'generations/{filename}')

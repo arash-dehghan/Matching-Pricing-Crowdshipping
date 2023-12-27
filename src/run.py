@@ -11,23 +11,31 @@ def run(envt, store, neuradp, orders, customers, generator, is_training):
 	envt.current_time = envt.start_epoch
 	epochs = int((envt.stop_epoch - envt.start_epoch) / envt.epoch_length)
 	global_order_id, global_customer_id = 0, 0
+	previous_orders = []
 
 	for decision_epoch in range(epochs):
-		# Get current batch of orders and customers
-		current_orders = generator.get_orders(decision_epoch) if is_training else orders[decision_epoch]
-		current_customers = generator.get_customers(decision_epoch) if is_training else customers[decision_epoch]
+		# Get new batch of orders and customers
+		new_orders = generator.get_orders(decision_epoch) if is_training else orders[decision_epoch]
+		customers = generator.get_customers(decision_epoch) if is_training else customers[decision_epoch]
 
 		# Assign information to incoming orders and customers
-		
+		global_order_id, global_customer_id = store.add_information(new_orders, customers, global_order_id, global_customer_id)
+
+		# Combine previous orders with new orders
+		orders = previous_orders + new_orders
+
+		# Get feasible actions for each order
+		feasible_actions = store.get_feasible_actions(orders, customers)
+
 		exit()
 
 if __name__ == '__main__':
 	parser = argparse.ArgumentParser()
-	parser.add_argument('-data', '--data', type=str, choices=['Bangalore', 'Chicago', 'Brooklyn', 'Iowa'], default='Iowa')
+	parser.add_argument('-data', '--data', type=str, choices=['Bangalore', 'Chicago', 'Brooklyn', 'Iowa'], default='Brooklyn')
 	parser.add_argument('-epoch_length', '--epoch_length', type=int , default=5)
 	parser.add_argument('-horizon_length', '--horizon_length', type=int , default=10 * 60)
 	parser.add_argument('-dead_period', '--dead_period', type=int , default=2 * 60)
-	parser.add_argument('-dt', '--delaytime', type=float, default=10)
+	parser.add_argument('-dt', '--delaytime', type=float, default=120)
 	parser.add_argument('-vehicle_cap', '--capacity', type=int, default=4)
 	parser.add_argument('-train_days', '--train_days', type=int, default=60)
 	parser.add_argument('-test_days', '--test_days', type=int, default=20)
