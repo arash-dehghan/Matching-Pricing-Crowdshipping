@@ -27,31 +27,34 @@ class CentralStore():
 		order_actions = {order.id : [(None, None)] for order in orders}
 		for customer in customers:
 			for batch in potential_order_batchings:
-				feasible = self._is_feasible_matching(batch, customer)
-				print(feasible)
-				print(customer)
-				print(batch)
-			exit()
-		exit()
+				best_order, best_time = self._is_feasible_matching(batch, customer)
+				if len(best_order):
+					for order in best_order:
+						order_actions[order.id].append((best_order, best_time))
+		return order_actions
 
 	def _get_potential_batchings(self, orders):
 		return [action for size in range(1, self.car_capacity + 1) for action in combinations(orders, size)]
 
 	def _is_feasible_matching(self, batch, customer):
-		location_deadlines = self._get_location_deadlines(batch)
-		locations_to_visit = set([order.destination for order in batch])
-		current_time, current_location = self.envt.current_time, 0
-		best_ordering, best_timing = None, float('inf')
+		deadlines = self._get_location_deadlines(batch)
+		locations = {order.destination for order in batch}
+		best_order, best_time = [], float('inf')
 
-		for ordering in permutations(locations_to_visit):
-			viable_ordering = True
-			full_ordering = list(ordering) + [customer.home_location]
-			for location in full_ordering:
-				current_time += self.envt.get_travel_time(current_location, location)
-				current_location = location
-				if (current_location in locations_to_visit):
+		for order in permutations(locations):
+			time, loc = self.envt.current_time, 0
+			for next_loc in list(order) + [customer.home_location]:
+				time += self.envt.get_travel_time(loc, next_loc)
+				if next_loc in locations and time > deadlines[next_loc]:
+					break
+				loc = next_loc
+			else:
+				if time < best_time:
+					best_time, best_order = time, order
 
-
+		best_order = [order for loc in best_order for order in batch if order.destination == loc]
+		return best_order, best_time
+	
 	def _get_location_deadlines(self, batch):
 		location_deadlines = {}
 		for order in batch:

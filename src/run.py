@@ -27,6 +27,8 @@ def run(envt, store, neuradp, orders, customers, generator, is_training):
 		# Get feasible actions for each order
 		feasible_actions = store.get_feasible_actions(orders, customers)
 
+		print(feasible_actions)
+
 		exit()
 
 if __name__ == '__main__':
