@@ -31,7 +31,7 @@ def run(envt, store, neuradp, set_orders, set_customers, generator, is_training)
 		order_feasible_actions, customer_feasible_actions = store.get_feasible_actions(orders, customers)
 
 		# Define experience
-		experience = Experience(deepcopy(orders), deepcopy(customers), deepcopy(order_feasible_actions), deepcopy(customer_feasible_actions), decision_epoch)
+		experience = Experience(deepcopy(orders), deepcopy(customers), deepcopy(order_feasible_actions), deepcopy(customer_feasible_actions), envt.current_time)
 
 		values = neuradp.get_value(experience)
 

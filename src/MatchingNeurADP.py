@@ -1,83 +1,79 @@
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+import torch.optim as optim
+import numpy as np
+from copy import deepcopy
+
+class NN(nn.Module):
+	def __init__(self, num_destinations, emb_dim = 64):
+		super(NN, self).__init__()
+		self.destination_embed = nn.Embedding(num_destinations, emb_dim)
+		self.fc1 = nn.Linear(3 + emb_dim, 64)
+		self.fc2 = nn.Linear(64, 128)
+		self.fc3 = nn.Linear(128, 64)
+		self.output = nn.Linear(64, 1)
+
+	def forward(self, x):
+		current_time, destination, required_time, epochs_remaining = x[:, 0], x[:, 1].long(), x[:, 2], x[:, 3]
+		destination_emb = self.destination_embed(destination)
+		combined_input = torch.cat((current_time.unsqueeze(1), destination_emb, required_time.unsqueeze(1), epochs_remaining.unsqueeze(1)), 1)
+		x = F.relu(self.fc1(combined_input))
+		x = F.relu(self.fc2(x))
+		x = F.relu(self.fc3(x))
+		return self.output(x)
+
 class MatchingNeurADP():
 	def __init__(self, envt, load_model_loc=''):
 		self.envt = envt
+		self.model = NN(self.envt.num_locations)
+		self.optimizer = optim.Adam(self.model.parameters(), lr=0.001)
+		self.target = NN(self.envt.num_locations)
+		self.target.load_state_dict(self.model.state_dict())
 
-	def get_value(self, experience):
+	def get_value(self, experience, use_target = False):
 		formatted_experience = self._format_experience(experience)
+		output = self.target(formatted_experience) if use_target else self.model(formatted_experience)
+		downstream_delay_values = {i: (float(v[0]) if i in experience.orders_used else 0) for i, v in enumerate(output)}
 		
-	def _format_experience(self, experience):
-	    action_inputs_all_agents = None
 
-	    if experience.formatting is None:
-	    	experience.formatting = self._get_next_state_input(experience)
+		
+	def _format_experience(self, experience, current_time = False):
+		action_inputs_all_agents = None
 
-        # # Check if the experience has already been formatted and stored
-        # if not (self.__class__.__name__ in experience.representation):
-        #     # Format and store the post-decision state data for the experience
-        #     experience.representation[self.__class__.__name__] = self._get_input_batch_next_state(experience)
+		if (experience.formatting_next is None) or (experience.formatting_current is None):
+			experience.orders_used, experience.formatting_next = self._get_next_state_input(experience)
+			experience.formatting_current = self._get_current_state_input(experience)
 
-        # # Determine which batch input to use based on whether current or next state is needed
-        # if is_current:
-        #     # Format the current state of each agent in the experience
-        #     batch_input = self._format_input_batch([[agent] for agent in experience.agents], 
-        #                                            experience.time, experience.num_past_requests, 
-        #                                            experience.num_past_on_break, experience.num_past_at_warehouse, 
-        #                                            experience.num_past_cap)
-        # else:
-        #     # Use the stored formatted post-decision state data
-        #     batch_input = deepcopy(experience.representation[self.__class__.__name__])
-
-        # # Combine the batch inputs from all experiences
-        # if action_inputs_all_agents is None:
-        #     action_inputs_all_agents = batch_input
-
-	    # assert action_inputs_all_agents is not None
+		return deepcopy(experience.formatting_current) if current_time else deepcopy(experience.formatting_next)
 
 	def _get_next_state_input(self, experience):
-		orders_actions = []
+		delayed_orders = {}
+		for order in experience.orders:
+			if order.epochs_remaining > 0:
+				next_time_order = deepcopy(order)
+				next_time_order.epochs_remaining -= 1
+				delayed_orders[next_time_order.id] = next_time_order
+		next_time = experience.time + self.envt.epoch_length
+		return self._format_nn_input(delayed_orders, next_time)
 
-		for order, actions in experience.order_feasible_actions.items():
-			print(order)
-			print(actions)
-			exit()
+	def _get_current_state_input(self, experience):
+		orders = {order.id : deepcopy(order) for order in experience.orders if order.id in experience.orders_used}
+		return self._format_nn_input(orders, experience.time)
 
-		# for order, order_feasible_actions in zip(experience.orders, experience.feasible_actions):
-			# print(order)
-			# print(order_feasible_actions)
-			# exit()
+	def _format_nn_input(self, orders, time):
+		inputs = []
+		orders_used = list(orders.keys())
+		for order_id, order in orders.items():
+			time_input = time / self.envt.stop_epoch
+			destination_input = order.destination
+			deadline_input = order.deadline / self.envt.stop_epoch
+			epochs_remaining_input = order.epochs_remaining / ((self.envt.stop_epoch - self.envt.start_epoch) / self.envt.epoch_length)
+			inputs.append([time_input, destination_input, deadline_input, epochs_remaining_input])
+		return orders_used, torch.tensor(inputs).float()
 
-	    # # List to store post-action states for all agents
-	    # all_agents_post_actions = []
 
-	    # # Iterate over each agent and their feasible actions
-	    # for agent, feasible_actions in zip(experience.agents, experience.feasible_actions_all_agents):
-	    #     agents_post_actions = []
 
-	    #     # Iterate over feasible actions for the current agent
-	    #     for action in feasible_actions:
-	    #         # Create a new agent instance for each action to simulate its outcome
-	    #         agent_next_time = deepcopy(agent)
 
-	    #         # If the action involves picking up orders, update the agent's state accordingly
-	    #         if len(action[0]) != 0:
-	    #             agent_next_time.orders_to_pickup = deepcopy(action[0])
 
-	    #         # Simulate the agent's motion to get the next state after taking the action
-	    #         self.envt.simulate_vehicle_motion(agent_next_time)
 
-	    #         # Add the post-action state of the agent to the list
-	    #         agents_post_actions.append(agent_next_time)
-
-	    #     # Ensure the number of post-action states matches the number of feasible actions
-	    #     assert len(feasible_actions) == len(agents_post_actions)
-
-	    #     # Append the list of post-action states for the current agent to the overall list
-	    #     all_agents_post_actions.append(agents_post_actions)
-
-	    # # Calculate the time for the next state
-	    # next_time = experience.time + self.envt.epoch_length
-
-	    # # Format the batch of next-state inputs for all agents
-	    # return self._format_input_batch(all_agents_post_actions, next_time, experience.num_requests, 
-	    #                                 experience.num_agents_on_break, experience.num_agents_at_warehouse, 
-	    #                                 experience.avg_capacity_vehicles)
