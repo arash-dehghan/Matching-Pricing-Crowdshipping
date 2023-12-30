@@ -2,21 +2,24 @@ import sys
 sys.dont_write_bytecode = True
 import argparse
 import pickle
+from copy import deepcopy
 from Generator import Generator
 from Environment import Environment
 from CentralStore import CentralStore
 from MatchingNeurADP import MatchingNeurADP
+from Experience import Experience
 
-def run(envt, store, neuradp, orders, customers, generator, is_training):
+def run(envt, store, neuradp, set_orders, set_customers, generator, is_training):
 	envt.current_time = envt.start_epoch
 	epochs = int((envt.stop_epoch - envt.start_epoch) / envt.epoch_length)
 	global_order_id, global_customer_id = 0, 0
 	previous_orders = []
+	set_orders, set_customers = deepcopy(set_orders), deepcopy(set_customers)
 
 	for decision_epoch in range(epochs):
 		# Get new batch of orders and customers
-		new_orders = generator.get_orders(decision_epoch) if is_training else orders[decision_epoch]
-		customers = generator.get_customers(decision_epoch) if is_training else customers[decision_epoch]
+		new_orders = generator.get_orders(decision_epoch) if is_training else set_orders[decision_epoch]
+		customers = generator.get_customers(decision_epoch) if is_training else set_customers[decision_epoch]
 
 		# Assign information to incoming orders and customers
 		global_order_id, global_customer_id = store.add_information(new_orders, customers, global_order_id, global_customer_id)
@@ -25,9 +28,14 @@ def run(envt, store, neuradp, orders, customers, generator, is_training):
 		orders = previous_orders + new_orders
 
 		# Get feasible actions for each order
-		feasible_actions = store.get_feasible_actions(orders, customers)
+		order_feasible_actions, customer_feasible_actions = store.get_feasible_actions(orders, customers)
 
-		print(feasible_actions)
+		# Define experience
+		experience = Experience(deepcopy(orders), deepcopy(customers), deepcopy(order_feasible_actions), deepcopy(customer_feasible_actions), decision_epoch)
+
+		values = neuradp.get_value(experience)
+
+		print(experience)
 
 		exit()
 

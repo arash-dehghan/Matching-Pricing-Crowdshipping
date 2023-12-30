@@ -24,14 +24,16 @@ class CentralStore():
 	
 	def get_feasible_actions(self, orders, customers):
 		potential_order_batchings = self._get_potential_batchings(orders)
-		order_actions = {order.id : [(None, None)] for order in orders}
+		order_actions = {order.id : [(None, None, None)] for order in orders}
+		customer_actions = {customer.id : [(None, None, None)] for customer in customers}
 		for customer in customers:
 			for batch in potential_order_batchings:
 				best_order, best_time = self._is_feasible_matching(batch, customer)
 				if len(best_order):
 					for order in best_order:
-						order_actions[order.id].append((best_order, best_time))
-		return order_actions
+						order_actions[order.id].append((best_order, best_time, customer))
+						customer_actions[customer.id].append((best_order, best_time, customer))
+		return order_actions, customer_actions
 
 	def _get_potential_batchings(self, orders):
 		return [action for size in range(1, self.car_capacity + 1) for action in combinations(orders, size)]
