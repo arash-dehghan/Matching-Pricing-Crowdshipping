@@ -33,9 +33,8 @@ def run(envt, store, neuradp, set_orders, set_customers, generator, is_training)
 		# Define experience
 		experience = Experience(deepcopy(orders), deepcopy(customers), deepcopy(order_feasible_actions), deepcopy(customer_feasible_actions), envt.current_time)
 
+		# Get values associated with each action
 		values = neuradp.get_value(experience)
-
-		print(experience)
 
 		exit()
 
