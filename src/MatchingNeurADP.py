@@ -37,20 +37,17 @@ class MatchingNeurADP():
 		formatted_experience = self._format_experience(experience)
 		output = self.target(formatted_experience) if use_target else self.model(formatted_experience)
 		downstream_values = {i: (float(v[0]) if i in experience.orders_used else 0) for i, v in enumerate(output)}
-		actions = []
+
+		actions = {}
+		orders_matchings, customer_matchings = {}, {}
 		for order_id, order_actions in experience.order_feasible_actions.items():
 			for action in order_actions:
 				total_cost = self._get_direct_cost(action) + self.gamma * (downstream_values[order_id] if action[1] is None else 0)
-				label = self._get_action_label(action, order_id)
-				actions.append((label, total_cost))
-		actions = list(set(actions))
+				actions[action[3]] = total_cost
 		return actions
 
 	def _get_direct_cost(self, action):
 		return self.delay_cost if action[0] is None else (action[1] / 10)
-
-	def _get_action_label(self, action, order_id):
-		return f'delay-{order_id}' if action[0] is None else '-'.join(str(order.id) for order in action[0]) + f'_{action[2].id}'
 		
 	def _format_experience(self, experience, current_time = False):
 		if (experience.formatting_next is None) or (experience.formatting_current is None):

@@ -36,6 +36,11 @@ def run(envt, store, neuradp, set_orders, set_customers, generator, is_training)
 		# Get values associated with each action
 		values = neuradp.get_value(experience)
 
+		# Use ILP to select actions
+		actions = store.choose_actions(experience.order_feasible_actions, experience.customer_feasible_actions, values, is_training=is_training)
+
+		print(actions)
+
 		exit()
 
 if __name__ == '__main__':

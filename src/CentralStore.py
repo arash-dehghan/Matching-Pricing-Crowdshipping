@@ -1,4 +1,6 @@
 from itertools import combinations, permutations
+import docplex.mp.model as cpx
+import cplex
 
 class CentralStore():
 	def __init__(self, envt, delay_allowed, car_capacity):
@@ -24,16 +26,19 @@ class CentralStore():
 	
 	def get_feasible_actions(self, orders, customers):
 		potential_order_batchings = self._get_potential_batchings(orders)
-		order_actions = {order.id : [(None, None, None)] for order in orders}
-		customer_actions = {customer.id : [(None, None, None)] for customer in customers}
+		order_actions = {order.id : [(None, None, None, f'delay_{order.id}')] for order in orders}
+		customer_actions = {customer.id : [] for customer in customers}
 		for customer in customers:
 			for batch in potential_order_batchings:
 				best_order, best_time = self._is_feasible_matching(batch, customer)
 				if len(best_order):
 					for order in best_order:
-						order_actions[order.id].append((best_order, best_time, customer))
-						customer_actions[customer.id].append((best_order, best_time, customer))
+						order_actions[order.id].append((best_order, best_time, customer, self._get_label(best_order, customer.id)))
+						customer_actions[customer.id].append((best_order, best_time, customer, self._get_label(best_order, customer.id)))
 		return order_actions, customer_actions
+
+	def _get_label(self, ordering, customer):
+		return '-'.join(str(o.id) for o in ordering) + f'_{customer}'
 
 	def _get_potential_batchings(self, orders):
 		return [action for size in range(1, self.car_capacity + 1) for action in combinations(orders, size)]
@@ -64,4 +69,28 @@ class CentralStore():
 			location_deadlines[order.destination] = min(order.deadline, current_deadline)
 		return location_deadlines
 
+	def choose_actions(self, order_actions, customer_actions, values, is_training):
+		# Initialize the optimization model
+		model = cpx.Model(name="Matching Model")
+
+		# Define binary variables for matching actions
+		x = {act: model.binary_var(name=f'x_{act}') for act in values.keys()}
+
+		# Define order and customer constraints
+		order_const = {order_id : model.add_constraint(ct=(model.sum(x[act[3]] for act in actions) == 1), ctname=f'const_order_{order_id}') for order_id, actions in order_actions.items()}
+		customer_const = {customer_id : model.add_constraint(ct=(model.sum(x[act[3]] for act in actions) <= 1), ctname=f'const_customer_{customer_id}') for customer_id, actions in customer_actions.items()}
+
+		# Define objective
+		obj = model.sum(var * (values[name] * self._get_noise(name, len(customer_actions), is_training)) for name, var in x.items())
+		model.set_objective('min', obj)
+
+		# Solve
+		solution = model.solve()
+		assert solution
+
+		return {act: value for act, value in values.items() if solution.get_value(f'x_{act}') > 0}
+
+	def _get_noise(self, variable, num_customers, is_training):
+		stdev = 1 + (4000 if variable.split('_')[0] == 'delay' else 1000) / ((self.envt.num_days_trained + 1) * num_customers)
+		return abs(np.random.normal(0, stdev)) if is_training else 0
 
