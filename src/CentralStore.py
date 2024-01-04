@@ -28,14 +28,17 @@ class CentralStore():
 		potential_order_batchings = self._get_potential_batchings(orders)
 		order_actions = {order.id : [(None, None, None, f'delay_{order.id}')] for order in orders}
 		customer_actions = {customer.id : [] for customer in customers}
+		feasible_actions = {f'delay_{order.id}' : ([order], None) for order in orders}
 		for customer in customers:
 			for batch in potential_order_batchings:
 				best_order, best_time = self._is_feasible_matching(batch, customer)
 				if len(best_order):
 					for order in best_order:
-						order_actions[order.id].append((best_order, best_time, customer, self._get_label(best_order, customer.id)))
-						customer_actions[customer.id].append((best_order, best_time, customer, self._get_label(best_order, customer.id)))
-		return order_actions, customer_actions
+						label = self._get_label(best_order, customer.id)
+						feasible_actions[label] = (best_order, customer)
+						order_actions[order.id].append((best_order, best_time, customer, label))
+						customer_actions[customer.id].append((best_order, best_time, customer, label))
+		return order_actions, customer_actions, feasible_actions
 
 	def _get_label(self, ordering, customer):
 		return '-'.join(str(o.id) for o in ordering) + f'_{customer}'
@@ -69,7 +72,7 @@ class CentralStore():
 			location_deadlines[order.destination] = min(order.deadline, current_deadline)
 		return location_deadlines
 
-	def choose_actions(self, order_actions, customer_actions, values, is_training):
+	def select_decisions(self, order_actions, customer_actions, feasible_actions, values, is_training):
 		# Initialize the optimization model
 		model = cpx.Model(name="Matching Model")
 
@@ -81,16 +84,44 @@ class CentralStore():
 		customer_const = {customer_id : model.add_constraint(ct=(model.sum(x[act[3]] for act in actions) <= 1), ctname=f'const_customer_{customer_id}') for customer_id, actions in customer_actions.items()}
 
 		# Define objective
-		obj = model.sum(var * (values[name] * self._get_noise(name, len(customer_actions), is_training)) for name, var in x.items())
+		obj = model.sum(var * (values[name] + self._get_noise(name, len(customer_actions), is_training)) for name, var in x.items())
 		model.set_objective('min', obj)
 
 		# Solve
 		solution = model.solve()
 		assert solution
 
-		return {act: value for act, value in values.items() if solution.get_value(f'x_{act}') > 0}
+		return [feasible_actions[act] for act, value in values.items() if solution.get_value(f'x_{act}') > 0]
 
 	def _get_noise(self, variable, num_customers, is_training):
 		stdev = 1 + (4000 if variable.split('_')[0] == 'delay' else 1000) / ((self.envt.num_days_trained + 1) * num_customers)
 		return abs(np.random.normal(0, stdev)) if is_training else 0
+
+	def execute_decisions(self, decisions):
+		delayed, served, lost = 0, 0, 0
+		orders_delayed = []
+		for orders, customer in decisions:
+			if customer is None:
+				assert len(orders) == 1
+				order = orders[0]
+				order.epochs_remaining -= 1
+				assert order.epochs_remaining >= 0
+				if order.epochs_remaining >= 1:
+					orders_delayed.append(order)
+					delayed += 1
+				else:
+					lost += 1
+					print("IM HERE")
+					exit()
+			else:
+				served += len(orders)
+
+		return orders_delayed, delayed, served, lost
+
+
+
+
+
+
+
 

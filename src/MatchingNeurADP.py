@@ -26,7 +26,7 @@ class NN(nn.Module):
 class MatchingNeurADP():
 	def __init__(self, envt, load_model_loc=''):
 		self.envt = envt
-		self.delay_cost = 2.5
+		self.delay_cost = 4.5
 		self.gamma = 1.0
 		self.model = NN(self.envt.num_locations)
 		self.optimizer = optim.Adam(self.model.parameters(), lr=0.001)
@@ -36,12 +36,13 @@ class MatchingNeurADP():
 	def get_value(self, experience, use_target = False):
 		formatted_experience = self._format_experience(experience)
 		output = self.target(formatted_experience) if use_target else self.model(formatted_experience)
-		downstream_values = {i: (float(v[0]) if i in experience.orders_used else 0) for i, v in enumerate(output)}
+		downstream_values = {experience.orders_used[i]: (float(v[0]) if i in experience.orders_used else 0) for i, v in enumerate(output)}
 
 		actions = {}
 		orders_matchings, customer_matchings = {}, {}
 		for order_id, order_actions in experience.order_feasible_actions.items():
 			for action in order_actions:
+				# print(action)
 				total_cost = self._get_direct_cost(action) + self.gamma * (downstream_values[order_id] if action[1] is None else 0)
 				actions[action[3]] = total_cost
 		return actions
