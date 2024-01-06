@@ -26,7 +26,7 @@ class NN(nn.Module):
 class MatchingNeurADP():
 	def __init__(self, envt, load_model_loc=''):
 		self.envt = envt
-		self.delay_cost = 4.5
+		self.delay_cost = 10.5
 		self.gamma = 1.0
 		self.model = NN(self.envt.num_locations)
 		self.optimizer = optim.Adam(self.model.parameters(), lr=0.001)

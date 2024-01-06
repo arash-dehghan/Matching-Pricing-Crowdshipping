@@ -30,6 +30,9 @@ def run(envt, store, neuradp, set_orders, set_customers, generator, is_training)
 		# Combine previous orders with new orders
 		orders = previous_orders + new_orders
 
+		print(f'Number of Orders in Queue: {len(orders)}')
+		print(f'Number of Customers: {len(customers)}')
+
 		# Get feasible actions for each order
 		order_feasible_actions, customer_feasible_actions, feasible_actions = store.get_feasible_actions(orders, customers)
 
@@ -51,9 +54,13 @@ def run(envt, store, neuradp, set_orders, set_customers, generator, is_training)
 
 		envt.current_time += envt.epoch_length
 
-		print('Total Served:', total_served)
-		print('Total Delayed', total_delayed)
-		print('Total Lost', total_lost)
+		print(f'Number of Orders Served: {served}')
+		print(f'Number of Orders Delayed: {delayed}')
+		print(f'Number of Orders Lost: {lost}')
+
+		# print('Total Served:', total_served)
+		# print('Total Delayed', total_delayed)
+		# print('Total Lost', total_lost)
 		print('====')
 	exit()
 
