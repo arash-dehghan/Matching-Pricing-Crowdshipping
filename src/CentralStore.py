@@ -27,7 +27,7 @@ class CentralStore():
 	def get_feasible_actions(self, orders, customers):
 		potential_order_batchings = self._get_potential_batchings(orders)
 		order_actions = {order.id : [(None, None, None, f'delay_{order.id}')] for order in orders}
-		customer_actions = {customer.id : [] for customer in customers}
+		customer_actions = {customer.id : set() for customer in customers}
 		feasible_actions = {f'delay_{order.id}' : ([order], None) for order in orders}
 		for customer in customers:
 			for batch in potential_order_batchings:
@@ -37,7 +37,8 @@ class CentralStore():
 						label = self._get_label(best_order, customer.id)
 						feasible_actions[label] = (best_order, customer)
 						order_actions[order.id].append((best_order, best_time, customer, label))
-						customer_actions[customer.id].append((best_order, best_time, customer, label))
+						customer_actions[customer.id].add(label)
+						# customer_actions[customer.id].append((best_order, best_time, customer, label))
 		return order_actions, customer_actions, feasible_actions
 
 	def _get_label(self, ordering, customer):
@@ -63,7 +64,7 @@ class CentralStore():
 					best_time, best_order = time, order
 
 		best_order = [order for loc in best_order for order in batch if order.destination == loc]
-		return best_order, best_time
+		return best_order, (best_time - self.envt.current_time)
 	
 	def _get_location_deadlines(self, batch):
 		location_deadlines = {}
@@ -81,7 +82,7 @@ class CentralStore():
 
 		# Define order and customer constraints
 		order_const = {order_id : model.add_constraint(ct=(model.sum(x[act[3]] for act in actions) == 1), ctname=f'const_order_{order_id}') for order_id, actions in order_actions.items()}
-		customer_const = {customer_id : model.add_constraint(ct=(model.sum(x[act[3]] for act in actions) <= 1), ctname=f'const_customer_{customer_id}') for customer_id, actions in customer_actions.items()}
+		customer_const = {customer_id : model.add_constraint(ct=(model.sum(x[act] for act in actions) <= 1), ctname=f'const_customer_{customer_id}') for customer_id, actions in customer_actions.items()}
 
 		# Define objective
 		obj = model.sum(var * (values[name] + self._get_noise(name, len(customer_actions), is_training)) for name, var in x.items())
@@ -90,6 +91,15 @@ class CentralStore():
 		# Solve
 		solution = model.solve()
 		assert solution
+
+		if solution._objective > 800:
+			print(values)
+			# print("HERE")
+			exit()
+
+
+		# print(solution._objective)
+		# exit()
 
 		return [feasible_actions[act] for act, value in values.items() if solution.get_value(f'x_{act}') > 0]
 

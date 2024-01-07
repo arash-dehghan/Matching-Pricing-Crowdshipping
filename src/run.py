@@ -30,11 +30,16 @@ def run(envt, store, neuradp, set_orders, set_customers, generator, is_training)
 		# Combine previous orders with new orders
 		orders = previous_orders + new_orders
 
-		print(f'Number of Orders in Queue: {len(orders)}')
-		print(f'Number of Customers: {len(customers)}')
+		# print(f'Number of New Orders: {len(new_orders)}')
+		# print(f'Number of Orders in Queue: {len(orders)}')
+		# print(f'Number of Customers: {len(customers)}')
 
 		# Get feasible actions for each order
 		order_feasible_actions, customer_feasible_actions, feasible_actions = store.get_feasible_actions(orders, customers)
+
+		# for cust, acts in customer_feasible_actions.items():
+		# 	print(f'Customer {cust} has {len(acts)} feasible actions')
+		# print(customer_feasible_actions)
 
 		# Define experience
 		experience = Experience(deepcopy(orders), deepcopy(customers), deepcopy(order_feasible_actions), deepcopy(customer_feasible_actions), deepcopy(feasible_actions), envt.current_time)
@@ -54,14 +59,15 @@ def run(envt, store, neuradp, set_orders, set_customers, generator, is_training)
 
 		envt.current_time += envt.epoch_length
 
-		print(f'Number of Orders Served: {served}')
-		print(f'Number of Orders Delayed: {delayed}')
-		print(f'Number of Orders Lost: {lost}')
+		# print(f'Number of Orders Served: {served}')
+		# print(f'Number of Orders Delayed: {delayed}')
+		# print(f'Number of Orders Lost: {lost}')
 
-		# print('Total Served:', total_served)
-		# print('Total Delayed', total_delayed)
-		# print('Total Lost', total_lost)
-		print('====')
+	print('Orders Seen', global_order_id)
+	print('Total Served:', total_served)
+	print('Total Delayed', total_delayed)
+	print('Total Lost', total_lost)
+		# print('====')
 	exit()
 
 if __name__ == '__main__':
@@ -71,7 +77,7 @@ if __name__ == '__main__':
 	parser.add_argument('-horizon_length', '--horizon_length', type=int , default=10 * 60)
 	parser.add_argument('-dead_period', '--dead_period', type=int , default=2 * 60)
 	parser.add_argument('-dt', '--delaytime', type=float, default=120)
-	parser.add_argument('-vehicle_cap', '--capacity', type=int, default=4)
+	parser.add_argument('-vehicle_cap', '--capacity', type=int, default=2)
 	parser.add_argument('-train_days', '--train_days', type=int, default=60)
 	parser.add_argument('-test_days', '--test_days', type=int, default=20)
 	parser.add_argument('-test_every', '--test_every', type=int, default=5)
