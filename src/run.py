@@ -38,7 +38,7 @@ def run(envt, store, neuradp, set_orders, set_customers, generator, is_training)
 		feasible_actions = store.get_feasible_actions(orders, customers)
 
 		# Define experience
-		experience = Experience(deepcopy(orders), deepcopy(customers), deepcopy(feasible_actions), envt.current_time)
+		experience = Experience(deepcopy(previous_orders), deepcopy(orders), deepcopy(customers), deepcopy(feasible_actions), envt.current_time)
 
 		# Get values associated with each action
 		values = neuradp.get_value(experience)
@@ -80,7 +80,7 @@ if __name__ == '__main__':
 	parser.add_argument('-horizon_length', '--horizon_length', type=int , default=10 * 60)
 	parser.add_argument('-dead_period', '--dead_period', type=int , default=2 * 60)
 	parser.add_argument('-dt', '--delaytime', type=float, default=120)
-	parser.add_argument('-vehicle_cap', '--capacity', type=int, default=2)
+	parser.add_argument('-vehicle_cap', '--capacity', type=int, default=1)
 	parser.add_argument('-train_days', '--train_days', type=int, default=60)
 	parser.add_argument('-test_days', '--test_days', type=int, default=20)
 	parser.add_argument('-test_every', '--test_every', type=int, default=5)

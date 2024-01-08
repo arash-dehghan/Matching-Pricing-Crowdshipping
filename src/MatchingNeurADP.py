@@ -29,6 +29,7 @@ class MatchingNeurADP():
 		self.envt = envt
 		self.delay_cost = 20.5
 		self.gamma = 1.0
+		self.target_update_tau = 0.1
 		self.not_serving_cost = 10.0
 		self.comp_per_order_cost = 2.0
 		self.deviation_multiplier_cost = 1.0
@@ -45,6 +46,12 @@ class MatchingNeurADP():
 		epochs_in_episode = (self.envt.stop_epoch - self.envt.start_epoch) / self.envt.epoch_length
 		len_replay_buffer = max((min_len_replay_buffer, epochs_in_episode))
 		self.replay_buffer = PrioritizedReplayBuffer(MAX_LEN=int(len_replay_buffer))
+
+	def soft_update(self):
+	    with torch.no_grad():
+	        for target_param, source_param in zip(self.target.parameters(), self.model.parameters()):
+	            updated_weight = self.target_update_tau * source_param.data + (1 - self.target_update_tau) * target_param.data
+	            target_param.data.copy_(updated_weight)
 
 	def get_value(self, experience, use_target = False):
 		formatted_experience = self._format_experience(experience)
@@ -85,7 +92,7 @@ class MatchingNeurADP():
 		return self._format_nn_input(delayed_orders, next_time)
 
 	def _get_current_state_input(self, experience):
-		orders = {order.id : deepcopy(order) for order in experience.orders if order.id in experience.orders_used}
+		orders = {order.id : deepcopy(order) for order in experience.previous_orders}
 		return self._format_nn_input(orders, experience.time)
 
 	def _format_nn_input(self, orders, time):
@@ -107,53 +114,40 @@ class MatchingNeurADP():
 
 		beta = min(1, 0.4 + 0.6 * (self.envt.num_days_trained / 200.0))
 		experiences, weights, batch_idxes = self.replay_buffer.sample(self.num_samples, beta)
+		weights = torch.tensor(weights, dtype=torch.float32)
 
 		for experience_idx, (experience, batch_idx) in enumerate(zip(experiences, batch_idxes)):
+			print('in here')
 			experience = deepcopy(experience)
+			w = np.array([weights[experience_idx]] * len(experience.previous_orders))
 			values = self.get_value(experience, use_target = True)
 			decisions = store.select_decisions(values, experience.orders, experience.customers, is_training=False)
 
-			print(decisions)
-			# print(values)
-			exit()
+			scores = [act['Total Cost'] for order in experience.previous_orders for act in decisions.values() if order.id in act['Orders']]
+			supervised_targets = torch.tensor(np.array(scores).reshape((-1, 1)), dtype=torch.float32)
+			assert len(scores) == len(experience.previous_orders)
 
-		print("HERE")
-		exit()
+			current_inputs = self._format_experience(experience, current_time = True)
+			outputs = self.model(current_inputs)
 
-		# Sample experiences from the replay buffer
-		if isinstance(self.replay_buffer, PrioritizedReplayBuffer):
-		    # If using prioritized replay, calculate the beta value for sampling
-		    beta = min(1, 0.4 + 0.6 * (self.envt.num_days_trained / 200.0))
-		    experiences, weights, batch_idxes = self.replay_buffer.sample(self.num_samples, beta)
-		else:
-		    # For simple replay buffer
-		    experiences = self.replay_buffer.sample(self.num_samples)
-		    weights = None
+			loss_function = torch.nn.MSELoss(reduction='none')
+			loss = loss_function(outputs, supervised_targets)
+			weighted_loss = (loss * weights[experience_idx]).mean()
 
-		# Iteratively update the policy based on each sampled experience
-		for experience_idx, (experience, batch_idx) in enumerate(zip(experiences, batch_idxes)):
-		    # Apply weights to the experiences if using a prioritized replay buffer
-		    w = np.array([weights[experience_idx]] * self.envt.num_agents) if weights is not None else None
+			# Backward pass and optimization
+			self.optimizer.zero_grad()
+			weighted_loss.backward()
+			self.optimizer.step()
 
-		    # Get the temporal-difference target (TD-target)
-		    scored_actions_all_agents = self.get_value([experience], network=self.target_model)
-		    final_pairings, id_to_pairings = self.pair_scores(scored_actions_all_agents, experience.feasible_actions_all_agents)
-		    _, scores = central_agent.choose_actions(final_pairings, id_to_pairings, len(experience.agents), experience.request_ids, is_training=False)
-		    value_next_state = [scores[i] for i in range(len(scores))]
-		    supervised_targets = np.array(value_next_state).reshape((-1, 1))
+			# Update replay buffer weights
+			predicted_values = self.model(current_inputs)
+			loss = float(torch.mean((predicted_values - supervised_targets) ** 2 + 1e-6))
+			self.replay_buffer.update_priorities([batch_idx], [loss])
 
-		    # Update the neural network based on the TD-target
-		    action_inputs_all_agents, _ = self._format_experiences([experience], is_current=True)
-		    self.model.fit(action_inputs_all_agents, supervised_targets, batch_size=self.batch_size_fit, sample_weight=w, verbose=0)
+			# Soft update NNs
+			self.soft_update()
 
-		    # If using a prioritized replay buffer, update the priorities based on the new loss
-		    if isinstance(self.replay_buffer, PrioritizedReplayBuffer):
-		        predicted_values = self.model.predict(action_inputs_all_agents, batch_size=self.batch_size_predict)
-		        loss = np.mean((predicted_values - supervised_targets) ** 2 + 1e-6)
-		        self.replay_buffer.update_priorities([batch_idx], [loss])
-
-		    # Perform a soft update of the target model using the weights from the trained model
-		    self.update_target_model([])
+			print('ive left')
 
 
 
