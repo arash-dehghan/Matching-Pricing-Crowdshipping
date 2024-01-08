@@ -1,4 +1,5 @@
 from itertools import combinations, permutations
+import numpy as np
 import docplex.mp.model as cpx
 import cplex
 
@@ -88,29 +89,24 @@ class CentralStore():
 		return {name : act for name, act in actions.items() if solution.get_value(name) > 0}
 
 	def _get_noise(self, action_type, num_customers, is_training):
-		stdev = 1 + (4000 if action_type == 'Delay' else 1000) / ((self.envt.num_days_trained + 1) * num_customers)
+		stdev = 1 + (4000 if action_type == 'Delay' else 1000) / ((self.envt.num_days_trained + 1) * max(num_customers,1))
 		return abs(np.random.normal(0, stdev)) if is_training else 0
 
-	# def execute_decisions(self, decisions):
-	# 	delayed, served, lost = 0, 0, 0
-	# 	orders_delayed = []
-	# 	for orders, customer in decisions:
-	# 		if customer is None:
-	# 			assert len(orders) == 1
-	# 			order = orders[0]
-	# 			order.epochs_remaining -= 1
-	# 			assert order.epochs_remaining >= 0
-	# 			if order.epochs_remaining >= 1:
-	# 				orders_delayed.append(order)
-	# 				delayed += 1
-	# 			else:
-	# 				lost += 1
-	# 				print("IM HERE")
-	# 				exit()
-	# 		else:
-	# 			served += len(orders)
-
-	# 	return orders_delayed, delayed, served, lost
+	def execute_decisions(self, decisions):
+		orders_delayed, delayed, served, lost, total_cost = [], 0, 0, 0, 0
+		for name, decision in decisions.items():
+			if decision['Action Type'] == 'Matching':
+				served += decision['Number of Orders Served']
+			else:
+				order = decision['Order']
+				if order.epochs_remaining > 0:
+					order.epochs_remaining -= 1
+					delayed += 1
+					orders_delayed.append(order)
+				else:
+					lost += 1
+			total_cost += decision['Direct Cost']
+		return orders_delayed, delayed, served, lost, total_cost
 
 
 

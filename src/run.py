@@ -16,9 +16,9 @@ def run(envt, store, neuradp, set_orders, set_customers, generator, is_training)
 	global_order_id, global_customer_id = 0, 0
 	previous_orders = []
 	set_orders, set_customers = deepcopy(set_orders), deepcopy(set_customers)
-	total_delayed, total_served, total_lost = 0, 0, 0
+	total_delayed, total_served, total_lost, total_cost = 0, 0, 0, 0
 
-	for decision_epoch in tqdm(range(epochs)):
+	for decision_epoch in range(epochs):
 
 		# Get new batch of orders and customers
 		new_orders = generator.get_orders(decision_epoch) if is_training else set_orders[decision_epoch]
@@ -46,28 +46,32 @@ def run(envt, store, neuradp, set_orders, set_customers, generator, is_training)
 		# Use ILP to select actions
 		decisions = store.select_decisions(values, orders, customers, is_training=is_training)
 
-		print("I am here.")
-		exit()
+		# Update NN if training
+		if is_training:
+			if (decision_epoch > 0) and (len(experience.orders)):
+				neuradp.remember(experience)
+			neuradp.update(store)
 
 		# Execute decisions
-		previous_orders, delayed, served, lost = store.execute_decisions(decisions)
+		previous_orders, delayed, served, lost, cost = store.execute_decisions(decisions)
 
 		total_delayed += delayed
 		total_served += served
 		total_lost += lost
+		total_cost += cost
 
 		envt.current_time += envt.epoch_length
 
 		# print(f'Number of Orders Served: {served}')
 		# print(f'Number of Orders Delayed: {delayed}')
 		# print(f'Number of Orders Lost: {lost}')
+		# print('====')
 
 	print('Orders Seen', global_order_id)
 	print('Total Served:', total_served)
 	print('Total Delayed', total_delayed)
 	print('Total Lost', total_lost)
-		# print('====')
-	exit()
+	print('Total Cost', total_cost)
 
 if __name__ == '__main__':
 	parser = argparse.ArgumentParser()
@@ -95,6 +99,10 @@ if __name__ == '__main__':
 	test_customers = generator.create_test_scenarios(args.test_days, False)
 	
 	# Myopic results
-	for day in range(args.test_days):
-		results = run(envt, store, neuradp, test_orders[day], test_customers[day], generator, False)
+	# for day in range(args.test_days):
+	# 	results = run(envt, store, neuradp, test_orders[day], test_customers[day], generator, False)
+
+	# Training
+	for day in tqdm(range(args.train_days)):
+		run(envt, store, neuradp, None, None, generator, True)
 
