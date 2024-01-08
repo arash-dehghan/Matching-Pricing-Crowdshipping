@@ -28,36 +28,40 @@ class MatchingNeurADP():
 		self.envt = envt
 		self.delay_cost = 20.5
 		self.gamma = 1.0
+		self.not_serving_cost = 10.0
+		self.comp_per_order_cost = 2.0
+		self.deviation_multiplier_cost = 1.0
 		self.model = NN(self.envt.num_locations)
 		self.optimizer = optim.Adam(self.model.parameters(), lr=0.001)
 		self.target = NN(self.envt.num_locations)
 		self.target.load_state_dict(self.model.state_dict())
 
-	def get_value(self, experience, use_target = False):
+	def get_value(self, experience, use_target = False, is_current = False):
 		formatted_experience = self._format_experience(experience)
 		if not len(formatted_experience):
 			downstream_values = {}
 		else:
 			output = self.target(formatted_experience) if use_target else self.model(formatted_experience)
 			downstream_values = {experience.orders_used[i]: (float(v[0]) if i in experience.orders_used else 0) for i, v in enumerate(output)}
-
 		actions = {}
-		orders_matchings, customer_matchings = {}, {}
-		for order_id, order_actions in experience.order_feasible_actions.items():
-			for action in order_actions:
-				# print(action)
-				total_cost = self._get_direct_cost(action)
-				# total_cost = self._get_direct_cost(action) + self.gamma * (downstream_values[order_id] if action[1] is None else 0)
-				actions[action[3]] = total_cost
+		for action_name, action in experience.feasible_actions.items():
+			action['Total Cost'] = self._get_total_cost(action, downstream_values)
+			actions[action_name] = action
 		return actions
 
-	def _get_direct_cost(self, action):
-		return self.delay_cost if action[0] is None else (action[1] / 10)
+	def _get_total_cost(self, action, downstream_values):
+		if action['Action Type'] == 'Delay':
+			direct_cost = self.not_serving_cost if not action['Order'].epochs_remaining else 10.0
+			downstream_cost = downstream_values[action['Order'].id]
+		else:
+			direct_cost = (self.deviation_multiplier_cost * action['Time Diverted']) + (self.comp_per_order_cost * action['Number of Orders Served'])
+			downstream_cost = 0.0
+		return direct_cost + self.gamma * downstream_cost
 		
 	def _format_experience(self, experience, current_time = False):
 		if (experience.formatting_next is None) or (experience.formatting_current is None):
 			experience.orders_used, experience.formatting_next = self._get_next_state_input(experience)
-			experience.formatting_current = self._get_current_state_input(experience)
+			_, experience.formatting_current = self._get_current_state_input(experience)
 		return deepcopy(experience.formatting_current) if current_time else deepcopy(experience.formatting_next)
 
 	def _get_next_state_input(self, experience):
@@ -75,8 +79,7 @@ class MatchingNeurADP():
 		return self._format_nn_input(orders, experience.time)
 
 	def _format_nn_input(self, orders, time):
-		inputs = []
-		orders_used = list(orders.keys())
+		inputs, orders_used = [], list(orders.keys())
 		for order_id, order in orders.items():
 			time_input = time / self.envt.stop_epoch
 			destination_input = order.destination

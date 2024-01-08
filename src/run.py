@@ -35,20 +35,19 @@ def run(envt, store, neuradp, set_orders, set_customers, generator, is_training)
 		# print(f'Number of Customers: {len(customers)}')
 
 		# Get feasible actions for each order
-		order_feasible_actions, customer_feasible_actions, feasible_actions = store.get_feasible_actions(orders, customers)
-
-		# for cust, acts in customer_feasible_actions.items():
-		# 	print(f'Customer {cust} has {len(acts)} feasible actions')
-		# print(customer_feasible_actions)
+		feasible_actions = store.get_feasible_actions(orders, customers)
 
 		# Define experience
-		experience = Experience(deepcopy(orders), deepcopy(customers), deepcopy(order_feasible_actions), deepcopy(customer_feasible_actions), deepcopy(feasible_actions), envt.current_time)
+		experience = Experience(deepcopy(orders), deepcopy(customers), deepcopy(feasible_actions), envt.current_time)
 
 		# Get values associated with each action
 		values = neuradp.get_value(experience)
 
 		# Use ILP to select actions
-		decisions = store.select_decisions(experience.order_feasible_actions, experience.customer_feasible_actions, experience.feasible_actions, values, is_training=is_training)
+		decisions = store.select_decisions(values, orders, customers, is_training=is_training)
+
+		print("I am here.")
+		exit()
 
 		# Execute decisions
 		previous_orders, delayed, served, lost = store.execute_decisions(decisions)
