@@ -117,7 +117,6 @@ class MatchingNeurADP():
 		weights = torch.tensor(weights, dtype=torch.float32)
 
 		for experience_idx, (experience, batch_idx) in enumerate(zip(experiences, batch_idxes)):
-			print('in here')
 			experience = deepcopy(experience)
 			w = np.array([weights[experience_idx]] * len(experience.previous_orders))
 			values = self.get_value(experience, use_target = True)
@@ -146,8 +145,6 @@ class MatchingNeurADP():
 
 			# Soft update NNs
 			self.soft_update()
-
-			print('ive left')
 
 
 

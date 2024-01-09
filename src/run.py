@@ -30,10 +30,6 @@ def run(envt, store, neuradp, set_orders, set_customers, generator, is_training)
 		# Combine previous orders with new orders
 		orders = previous_orders + new_orders
 
-		# print(f'Number of New Orders: {len(new_orders)}')
-		# print(f'Number of Orders in Queue: {len(orders)}')
-		# print(f'Number of Customers: {len(customers)}')
-
 		# Get feasible actions for each order
 		feasible_actions = store.get_feasible_actions(orders, customers)
 
@@ -48,7 +44,7 @@ def run(envt, store, neuradp, set_orders, set_customers, generator, is_training)
 
 		# Update NN if training
 		if is_training:
-			if (decision_epoch > 0) and (len(experience.orders)):
+			if (decision_epoch > 0) and (len(experience.previous_orders)):
 				neuradp.remember(experience)
 			neuradp.update(store)
 
@@ -62,16 +58,7 @@ def run(envt, store, neuradp, set_orders, set_customers, generator, is_training)
 
 		envt.current_time += envt.epoch_length
 
-		# print(f'Number of Orders Served: {served}')
-		# print(f'Number of Orders Delayed: {delayed}')
-		# print(f'Number of Orders Lost: {lost}')
-		# print('====')
-
-	print('Orders Seen', global_order_id)
-	print('Total Served:', total_served)
-	print('Total Delayed', total_delayed)
-	print('Total Lost', total_lost)
-	print('Total Cost', total_cost)
+	return [total_served, total_delayed, total_lost, total_cost]
 
 if __name__ == '__main__':
 	parser = argparse.ArgumentParser()
@@ -87,6 +74,8 @@ if __name__ == '__main__':
 	parser.add_argument('-seed', '--seed', type=int , default=1)
 	args = parser.parse_args()
 
+	run_iterations = [i for i in range(args.test_every,args.train_days + 1, args.test_every)]
+
 	# Initialize necessary class objects
 	filename = f"{args.data}_{args.epoch_length}_{args.horizon_length}_{args.dead_period}_{args.seed}"
 	generator = pickle.load(open(f'../data/generations/{filename}/data_{filename}.pickle','rb'))
@@ -99,10 +88,16 @@ if __name__ == '__main__':
 	test_customers = generator.create_test_scenarios(args.test_days, False)
 	
 	# Myopic results
-	# for day in range(args.test_days):
-	# 	results = run(envt, store, neuradp, test_orders[day], test_customers[day], generator, False)
+	for test_day in range(args.test_days):
+		results = run(envt, store, neuradp, test_orders[test_day], test_customers[test_day], generator, False)
+		print(results)
 
 	# Training
-	for day in tqdm(range(args.train_days)):
-		run(envt, store, neuradp, None, None, generator, True)
+	for train_day in tqdm(range(1, args.train_days + 1)):
+		_ = run(envt, store, neuradp, None, None, generator, True)
+		if train_day in run_iterations:
+			for test_day in range(args.test_days):
+				results = run(envt, store, neuradp, test_orders[test_day], test_customers[test_day], generator, False)
+				print(results)
+
 
