@@ -69,7 +69,7 @@ if __name__ == '__main__':
 	parser.add_argument('-dt', '--delaytime', type=float, default=120)
 	parser.add_argument('-vehicle_cap', '--capacity', type=int, default=1)
 	parser.add_argument('-train_days', '--train_days', type=int, default=60)
-	parser.add_argument('-test_days', '--test_days', type=int, default=20)
+	parser.add_argument('-test_days', '--test_days', type=int, default=1)
 	parser.add_argument('-test_every', '--test_every', type=int, default=5)
 	parser.add_argument('-seed', '--seed', type=int , default=1)
 	args = parser.parse_args()
