@@ -9,6 +9,7 @@ from CentralStore import CentralStore
 from MatchingNeurADP import MatchingNeurADP
 from Experience import Experience
 from tqdm import tqdm
+import numpy as np
 
 def run(envt, store, neuradp, set_orders, set_customers, generator, is_training):
 	envt.current_time = envt.start_epoch
@@ -44,7 +45,7 @@ def run(envt, store, neuradp, set_orders, set_customers, generator, is_training)
 
 		# Update NN if training
 		if is_training:
-			if (decision_epoch > 0) and (len(experience.previous_orders)):
+			if len(experience.previous_orders):
 				neuradp.remember(experience)
 			neuradp.update(store)
 
@@ -55,7 +56,6 @@ def run(envt, store, neuradp, set_orders, set_customers, generator, is_training)
 		total_served += served
 		total_lost += lost
 		total_cost += cost
-
 		envt.current_time += envt.epoch_length
 
 	return [total_served, total_delayed, total_lost, total_cost]
@@ -69,7 +69,7 @@ if __name__ == '__main__':
 	parser.add_argument('-dt', '--delaytime', type=float, default=120)
 	parser.add_argument('-vehicle_cap', '--capacity', type=int, default=1)
 	parser.add_argument('-train_days', '--train_days', type=int, default=60)
-	parser.add_argument('-test_days', '--test_days', type=int, default=1)
+	parser.add_argument('-test_days', '--test_days', type=int, default=20)
 	parser.add_argument('-test_every', '--test_every', type=int, default=5)
 	parser.add_argument('-seed', '--seed', type=int , default=1)
 	args = parser.parse_args()
@@ -88,16 +88,16 @@ if __name__ == '__main__':
 	test_customers = generator.create_test_scenarios(args.test_days, False)
 	
 	# Myopic results
-	for test_day in range(args.test_days):
-		results = run(envt, store, neuradp, test_orders[test_day], test_customers[test_day], generator, False)
-		print(results)
+	results = np.array([run(envt, store, neuradp, test_orders[test_day], test_customers[test_day], generator, False) for test_day in range(args.test_days)])
+	results = np.mean(results, axis = 0)
+	print(results)
 
 	# Training
 	for train_day in tqdm(range(1, args.train_days + 1)):
 		_ = run(envt, store, neuradp, None, None, generator, True)
 		if train_day in run_iterations:
-			for test_day in range(args.test_days):
-				results = run(envt, store, neuradp, test_orders[test_day], test_customers[test_day], generator, False)
-				print(results)
+			results = np.array([run(envt, store, neuradp, test_orders[test_day], test_customers[test_day], generator, False) for test_day in range(args.test_days)])
+			results = np.mean(results, axis = 0)
+			print(results)
 
 
