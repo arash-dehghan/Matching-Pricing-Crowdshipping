@@ -58,6 +58,8 @@ def run(envt, store, neuradp, set_orders, set_customers, generator, is_training)
 		total_cost += cost
 		envt.current_time += envt.epoch_length
 
+	envt.num_days_trained += 1
+
 	return [total_served, total_delayed, total_lost, total_cost]
 
 if __name__ == '__main__':
