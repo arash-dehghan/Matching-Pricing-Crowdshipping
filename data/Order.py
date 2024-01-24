@@ -6,6 +6,11 @@ class Order():
 		self.deadline = -1
 		self.epochs_remaining = -1
 		self.id = -1
+		self.state = self.get_state(current_time)
 
 	def __repr__(self):
 		return f'Order {self.id} {self.origin_time, self.destination, self.deadline, self.epochs_remaining}'
+
+	def update_state(self, time):
+		return [self.destination, self.epochs_remaining, time]
+

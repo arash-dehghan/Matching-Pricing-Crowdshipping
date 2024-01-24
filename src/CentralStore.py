@@ -117,7 +117,7 @@ class CentralStore():
 		return {name: act for name, act in actions.items() if bin_vars[name].varValue > 0}
 
 	def _get_noise(self, action_type, num_customers, is_training):
-		stdev = 1 + (4000 if action_type == 'Delay' else 1000) / ((self.envt.num_days_trained + 1) * max(num_customers,1))
+		stdev = 1 + (12 if action_type == 'Delay' else 4) / ((self.envt.num_days_trained + 1) * max(num_customers,1))
 		return abs(np.random.normal(0, stdev)) if is_training else 0
 
 	def execute_decisions(self, decisions):

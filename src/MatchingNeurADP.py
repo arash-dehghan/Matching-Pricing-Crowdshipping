@@ -7,7 +7,7 @@ from copy import deepcopy
 from ReplayBuffer import SimpleReplayBuffer, PrioritizedReplayBuffer
 
 class NN(nn.Module):
-	def __init__(self, num_destinations, emb_dim = 64):
+	def __init__(self, num_destinations, emb_dim = 100):
 		super(NN, self).__init__()
 		self.destination_embed = nn.Embedding(num_destinations, emb_dim)
 		self.fc1 = nn.Linear(3 + emb_dim, 64)
