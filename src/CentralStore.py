@@ -2,7 +2,6 @@ from itertools import combinations, permutations
 import numpy as np
 import docplex.mp.model as cpx
 import cplex
-import pulp as lp
 
 class CentralStore():
 	def __init__(self, envt, delay_allowed, car_capacity):
@@ -88,33 +87,6 @@ class CentralStore():
 		assert solution
 
 		return {name : act for name, act in actions.items() if solution.get_value(name) > 0}
-
-	def select_decisions_pulp(self, actions, orders, customers, is_training):
-		# Initialize the optimization model
-		model = lp.LpProblem("Matching Model", lp.LpMinimize)
-
-		# Define binary variables for matching actions
-		bin_vars = {act: lp.LpVariable(act, cat='Binary') for act in actions.keys()}
-
-		# Define order and customer constraints
-		for order in orders:
-			model += (lp.lpSum(bin_vars[name] for name, action in actions.items() if order.id in action['Orders']) == 1, f'const_order_{order.id}')
-		
-		for customer in customers:
-			model += (lp.lpSum(bin_vars[name] for name, action in actions.items() if customer.id == action['Customer']) <= 1, f'const_customer_{customer.id}')
-
-		# Define objective
-		obj = lp.lpSum(bin_vars[name] * (action['Total Cost'] + self._get_noise(action['Action Type'], len(customers), is_training)) for name, action in actions.items())
-		model += obj
-
-		# Solve with muted output
-		model.solve(lp.PULP_CBC_CMD(msg=0))
-
-		# Check if a valid solution is found
-		if model.status != lp.LpStatusOptimal:
-			raise ValueError("No optimal solution found")
-
-		return {name: act for name, act in actions.items() if bin_vars[name].varValue > 0}
 
 	def _get_noise(self, action_type, num_customers, is_training):
 		stdev = 1 + (12 if action_type == 'Delay' else 4) / ((self.envt.num_days_trained + 1) * max(num_customers,1))

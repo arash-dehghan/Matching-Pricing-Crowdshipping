@@ -74,6 +74,7 @@ class MatchingNeurADP():
 			direct_cost = (self.deviation_multiplier_cost * action['Time Diverted']) + (self.comp_per_order_cost * action['Number of Orders Served'])
 			downstream_cost = 0.0
 		return direct_cost, (direct_cost + self.gamma * downstream_cost)
+		# return direct_cost, (direct_cost + self.gamma * 0.0)
 		
 	def _format_experience(self, experience, current_time = False):
 		if (experience.formatting_next is None) or (experience.formatting_current is None):
