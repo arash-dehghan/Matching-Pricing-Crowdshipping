@@ -34,9 +34,9 @@ class MatchingNeurADP():
 		self.comp_per_order_cost = 2.0
 		self.deviation_multiplier_cost = 1.0
 		self.model = NN(self.envt.num_locations)
-		self.optimizer = optim.Adam(self.model.parameters(), lr=0.001)
 		self.target = NN(self.envt.num_locations)
 		self.target.load_state_dict(self.model.state_dict())
+		self.optimizer = optim.Adam(self.model.parameters(), lr=0.001)
 
 		self.num_min_train_samples = 100
 		self.num_samples = 50
