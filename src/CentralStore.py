@@ -89,16 +89,12 @@ class CentralStore():
 
 		return {name : act for name, act in actions.items() if solution.get_value(name) > 0}
 
-	# def _get_noise(self, action_type, num_customers, is_training):
-	# 	stdev = 1 + (12 if action_type == 'Delay' else 4) / ((self.envt.num_days_trained + 1) * max(num_customers,1))
-	# 	return abs(np.random.normal(0, stdev)) if is_training else 0
-
 	def _get_noise(self, action_type, is_training, noise_max = -10):
 		if not is_training:
 			return 0.0
 		else:
 			mean = np.interp(self.envt.num_days_trained, [0, self.total_train_days], [noise_max, 0])
-			mean_adjustment = 3.0 if action_type == 'Delay' else 0.0
+			mean_adjustment = 0.0 if action_type == 'Delay' else 0.0
 			adjusted_mean = mean + mean_adjustment
 			stochastic_value = np.random.normal(adjusted_mean, 1)
 			return min(stochastic_value, 0)
