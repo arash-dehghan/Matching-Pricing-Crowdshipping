@@ -11,6 +11,7 @@ from Experience import Experience
 from tqdm import tqdm
 import numpy as np
 import json
+import torch
 
 def run(envt, store, neuradp, set_orders, set_customers, generator, is_training):
 	envt.current_time = envt.start_epoch
@@ -115,5 +116,7 @@ if __name__ == '__main__':
 
 			with open('loss_data.txt', 'w') as file:
 				file.write(json.dumps(total_loss))
+
+	torch.save(neuradp.model.stat_dict(), f'weights_{filename}.pth')
 
 
