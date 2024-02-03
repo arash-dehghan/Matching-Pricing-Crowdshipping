@@ -10,6 +10,7 @@ from MatchingNeurADP import MatchingNeurADP
 from Experience import Experience
 from tqdm import tqdm
 import numpy as np
+import json
 
 def run(envt, store, neuradp, set_orders, set_customers, generator, is_training):
 	envt.current_time = envt.start_epoch
@@ -47,7 +48,9 @@ def run(envt, store, neuradp, set_orders, set_customers, generator, is_training)
 		if is_training:
 			if len(experience.previous_orders):
 				neuradp.remember(experience)
-			neuradp.update(store)
+			loss = neuradp.update(store)
+			if loss is not None:
+				total_loss.append(loss)
 
 		# Execute decisions
 		previous_orders, delayed, served, lost, cost = store.execute_decisions(decisions)
@@ -71,20 +74,21 @@ if __name__ == '__main__':
 	parser.add_argument('-dead_period', '--dead_period', type=int , default=2 * 60)
 	parser.add_argument('-dt', '--delaytime', type=float, default=120)
 	parser.add_argument('-vehicle_cap', '--capacity', type=int, default=1)
-	parser.add_argument('-train_days', '--train_days', type=int, default=60)
+	parser.add_argument('-train_days', '--train_days', type=int, default=120)
 	parser.add_argument('-test_days', '--test_days', type=int, default=20)
 	parser.add_argument('-test_every', '--test_every', type=int, default=5)
 	parser.add_argument('-seed', '--seed', type=int , default=1)
 	args = parser.parse_args()
 
 	run_iterations = [i for i in range(args.test_every,args.train_days + 1, args.test_every)]
+	total_loss = []
 
 	# Initialize necessary class objects
 	filename = f"{args.data}_{args.epoch_length}_{args.horizon_length}_{args.dead_period}_{args.seed}"
 	generator = pickle.load(open(f'../data/generations/{filename}/data_{filename}.pickle','rb'))
 	envt = Environment(args.epoch_length, args.horizon_length, args.dead_period, args.capacity, args.data)
-	store = CentralStore(envt, args.delaytime, args.capacity)
-	neuradp = MatchingNeurADP(envt)
+	store = CentralStore(envt, args.delaytime, args.capacity, args.train_days)
+	neuradp = MatchingNeurADP(envt, args.train_days)
 
 	# Pre-load testing data
 	test_orders = generator.create_test_scenarios(args.test_days, True)
@@ -95,6 +99,9 @@ if __name__ == '__main__':
 	results = np.mean(results, axis = 0)
 	print(results)
 
+	with open('train_data.txt', 'w') as file:
+		file.write(json.dumps(results.tolist()) + '\n')
+
 	# Training
 	for train_day in tqdm(range(1, args.train_days + 1)):
 		_ = run(envt, store, neuradp, None, None, generator, True)
@@ -102,5 +109,11 @@ if __name__ == '__main__':
 			results = np.array([run(envt, store, neuradp, test_orders[test_day], test_customers[test_day], generator, False) for test_day in range(args.test_days)])
 			results = np.mean(results, axis = 0)
 			print(results)
+
+			with open('train_data.txt', 'a') as file:
+				file.write(json.dumps(results.tolist()) + '\n')
+
+			with open('loss_data.txt', 'w') as file:
+				file.write(json.dumps(total_loss))
 
 

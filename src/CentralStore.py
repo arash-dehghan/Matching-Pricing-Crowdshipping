@@ -4,10 +4,11 @@ import docplex.mp.model as cpx
 import cplex
 
 class CentralStore():
-	def __init__(self, envt, delay_allowed, car_capacity):
+	def __init__(self, envt, delay_allowed, car_capacity, train_days):
 		self.envt = envt
 		self.delay_allowed = delay_allowed
 		self.car_capacity = car_capacity
+		self.total_train_days = train_days
 
 	def add_information(self, new_orders, new_customers, global_order_id, global_customer_id):
 		return self._process(new_orders, global_order_id, True), self._process(new_customers, global_customer_id, False)
@@ -78,7 +79,7 @@ class CentralStore():
 		customer_const = {customer.id : model.add_constraint(ct=(model.sum(bin_vars[name] for name, action in actions.items() if customer.id == action['Customer']) <= 1), ctname=f'const_customer_{customer.id}') for customer in customers}
 
 		# Define objective
-		obj = model.sum( bin_vars[name] * (action['Total Cost'] + self._get_noise(action['Action Type'], len(customers), is_training)) for name, action in actions.items())
+		obj = model.sum( bin_vars[name] * (action['Total Cost'] + self._get_noise(action['Action Type'], is_training)) for name, action in actions.items())
 
 		model.set_objective('min', obj)
 
@@ -88,9 +89,19 @@ class CentralStore():
 
 		return {name : act for name, act in actions.items() if solution.get_value(name) > 0}
 
-	def _get_noise(self, action_type, num_customers, is_training):
-		stdev = 1 + (12 if action_type == 'Delay' else 4) / ((self.envt.num_days_trained + 1) * max(num_customers,1))
-		return abs(np.random.normal(0, stdev)) if is_training else 0
+	# def _get_noise(self, action_type, num_customers, is_training):
+	# 	stdev = 1 + (12 if action_type == 'Delay' else 4) / ((self.envt.num_days_trained + 1) * max(num_customers,1))
+	# 	return abs(np.random.normal(0, stdev)) if is_training else 0
+
+	def _get_noise(self, action_type, is_training, noise_max = -10):
+		if not is_training:
+			return 0.0
+		else:
+			mean = np.interp(self.envt.num_days_trained, [0, self.total_train_days], [noise_max, 0])
+			mean_adjustment = 3.0 if action_type == 'Delay' else 0.0
+			adjusted_mean = mean + mean_adjustment
+			stochastic_value = np.random.normal(adjusted_mean, 1)
+			return min(stochastic_value, 0)
 
 	def execute_decisions(self, decisions):
 		orders_delayed, delayed, served, lost, total_cost = [], 0, 0, 0, 0

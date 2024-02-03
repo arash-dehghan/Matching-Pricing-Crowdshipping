@@ -25,11 +25,12 @@ class NN(nn.Module):
 		return self.output(x)
 
 class MatchingNeurADP():
-	def __init__(self, envt, load_model_loc=''):
+	def __init__(self, envt, total_train_days, load_model_loc=''):
 		self.envt = envt
+		self.total_train_days = total_train_days
 		self.delay_cost = 20.5
 		self.gamma = 1.0
-		self.target_update_tau = 0.1
+		self.target_update_tau = 0.001
 		self.not_serving_cost = 10.0
 		self.comp_per_order_cost = 2.0
 		self.deviation_multiplier_cost = 1.0
@@ -117,6 +118,10 @@ class MatchingNeurADP():
 		experiences, weights, batch_idxes = self.replay_buffer.sample(self.num_samples, beta)
 		weights = torch.tensor(weights, dtype=torch.float32)
 
+		total_loss = 0.0
+
+		stops = [i for i in range(0, self.num_samples + 10, 10)]
+
 		for experience_idx, (experience, batch_idx) in enumerate(zip(experiences, batch_idxes)):
 			experience = deepcopy(experience)
 			w = np.array([weights[experience_idx]] * len(experience.previous_orders))
@@ -134,6 +139,8 @@ class MatchingNeurADP():
 			loss = loss_function(outputs, supervised_targets)
 			weighted_loss = (loss * weights[experience_idx]).mean()
 
+			total_loss += float(weighted_loss)
+
 			# Backward pass and optimization
 			self.optimizer.zero_grad()
 			weighted_loss.backward()
@@ -144,8 +151,11 @@ class MatchingNeurADP():
 			loss = float(torch.mean((predicted_values - supervised_targets) ** 2 + 1e-6))
 			self.replay_buffer.update_priorities([batch_idx], [loss])
 
-			# Soft update NNs
-			self.soft_update()
+			if experience_idx in stops:
+				# Soft update NNs
+				self.soft_update()
+
+		return total_loss / self.num_samples
 
 
 
