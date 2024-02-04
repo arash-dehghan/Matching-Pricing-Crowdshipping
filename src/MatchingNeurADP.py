@@ -31,6 +31,7 @@ class MatchingNeurADP():
 		self.delay_cost = 20.5
 		self.gamma = 1.0
 		self.target_update_tau = 0.001
+		self.delaying_cost = 5.0
 		self.not_serving_cost = 10.0
 		self.comp_per_order_cost = 2.0
 		self.deviation_multiplier_cost = 1.0
@@ -55,6 +56,7 @@ class MatchingNeurADP():
 	            target_param.data.copy_(updated_weight)
 
 	def get_value(self, experience, use_target = False):
+		experience = deepcopy(experience)
 		formatted_experience = self._format_experience(experience)
 		if not len(formatted_experience):
 			downstream_values = {}
@@ -69,13 +71,16 @@ class MatchingNeurADP():
 
 	def _get_total_cost(self, action, downstream_values):
 		if action['Action Type'] == 'Delay':
-			direct_cost = self.not_serving_cost if not action['Order'].epochs_remaining else 5.0
-			downstream_cost = downstream_values.get(action['Order'].id, 0)
+			if action['Order'].epochs_remaining == 0:
+				direct_cost = self.not_serving_cost
+				downstream_cost = 0.0
+			else:
+				direct_cost = self.delaying_cost
+				downstream_cost = downstream_values[action['Order'].id]
 		else:
 			direct_cost = (self.deviation_multiplier_cost * action['Time Diverted']) + (self.comp_per_order_cost * action['Number of Orders Served'])
 			downstream_cost = 0.0
 		return direct_cost, (direct_cost + self.gamma * downstream_cost)
-		# return direct_cost, (direct_cost + self.gamma * 0.0)
 		
 	def _format_experience(self, experience, current_time = False):
 		if (experience.formatting_next is None) or (experience.formatting_current is None):
@@ -98,8 +103,9 @@ class MatchingNeurADP():
 		return self._format_nn_input(orders, experience.time)
 
 	def _format_nn_input(self, orders, time):
-		inputs, orders_used = [], list(orders.keys())
+		inputs, orders_used = [], []
 		for order_id, order in orders.items():
+			orders_used.append(order_id)
 			time_input = time / self.envt.stop_epoch
 			destination_input = order.destination
 			deadline_input = order.deadline / self.envt.stop_epoch

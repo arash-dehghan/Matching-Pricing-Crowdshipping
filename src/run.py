@@ -40,7 +40,7 @@ def run(envt, store, neuradp, set_orders, set_customers, generator, is_training)
 		experience = Experience(deepcopy(previous_orders), deepcopy(orders), deepcopy(customers), deepcopy(feasible_actions), envt.current_time)
 
 		# Get values associated with each action
-		values = neuradp.get_value(experience)
+		values = neuradp.get_value(deepcopy(experience))
 
 		# Use ILP to select actions
 		decisions = store.select_decisions(values, orders, customers, is_training=is_training)
