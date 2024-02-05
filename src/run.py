@@ -117,6 +117,6 @@ if __name__ == '__main__':
 			with open('loss_data.txt', 'w') as file:
 				file.write(json.dumps(total_loss))
 
-	torch.save(neuradp.model.stat_dict(), f'weights_{filename}.pth')
+	torch.save(neuradp.model.state_dict(), f'weights_{filename}.pth')
 
 

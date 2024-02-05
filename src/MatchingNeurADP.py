@@ -30,7 +30,7 @@ class MatchingNeurADP():
 		self.total_train_days = total_train_days
 		self.delay_cost = 20.5
 		self.gamma = 1.0
-		self.target_update_tau = 0.001
+		self.target_update_tau = 0.01
 		self.delaying_cost = 5.0
 		self.not_serving_cost = 10.0
 		self.comp_per_order_cost = 2.0
@@ -47,7 +47,8 @@ class MatchingNeurADP():
 		min_len_replay_buffer = 10000
 		epochs_in_episode = (self.envt.stop_epoch - self.envt.start_epoch) / self.envt.epoch_length
 		len_replay_buffer = max((min_len_replay_buffer, epochs_in_episode))
-		self.replay_buffer = PrioritizedReplayBuffer(MAX_LEN=int(len_replay_buffer))
+		self.replay_buffer = SimpleReplayBuffer(MAX_LEN=int(len_replay_buffer))
+		# self.replay_buffer = PrioritizedReplayBuffer(MAX_LEN=int(len_replay_buffer))
 
 	def soft_update(self):
 	    with torch.no_grad():
@@ -116,21 +117,62 @@ class MatchingNeurADP():
 	def remember(self, experience):
 		self.replay_buffer.add(experience)
 
+	# def update(self, store):
+	# 	if self.num_min_train_samples > len(self.replay_buffer):
+	# 		return
+
+	# 	beta = min(1, 0.4 + 0.6 * (self.envt.num_days_trained / 200.0))
+	# 	experiences, weights, batch_idxes = self.replay_buffer.sample(self.num_samples, beta)
+	# 	weights = torch.tensor(weights, dtype=torch.float32)
+
+	# 	total_loss = 0.0
+
+	# 	stops = [i for i in range(0, self.num_samples + 10, 10)]
+
+	# 	for experience_idx, (experience, batch_idx) in enumerate(zip(experiences, batch_idxes)):
+	# 		experience = deepcopy(experience)
+	# 		w = np.array([weights[experience_idx]] * len(experience.previous_orders))
+	# 		values = self.get_value(experience, use_target = True)
+	# 		decisions = store.select_decisions(values, experience.orders, experience.customers, is_training=False)
+
+	# 		scores = [act['Total Cost'] for order in experience.previous_orders for act in decisions.values() if order.id in act['Orders']]
+	# 		supervised_targets = torch.tensor(np.array(scores).reshape((-1, 1)), dtype=torch.float32)
+	# 		assert len(scores) == len(experience.previous_orders)
+
+	# 		current_inputs = self._format_experience(experience, current_time = True)
+	# 		outputs = self.model(current_inputs)
+
+	# 		loss_function = torch.nn.MSELoss(reduction='none')
+	# 		loss = loss_function(outputs, supervised_targets)
+	# 		weighted_loss = (loss * weights[experience_idx]).mean()
+
+	# 		total_loss += float(weighted_loss)
+
+	# 		# Backward pass and optimization
+	# 		self.optimizer.zero_grad()
+	# 		weighted_loss.backward()
+	# 		self.optimizer.step()
+
+	# 		# Update replay buffer weights
+	# 		predicted_values = self.model(current_inputs)
+	# 		loss = float(torch.mean((predicted_values - supervised_targets) ** 2 + 1e-6))
+	# 		self.replay_buffer.update_priorities([batch_idx], [loss])
+
+	# 		if experience_idx in stops:
+	# 			# Soft update NNs
+	# 			self.soft_update()
+
+	# 	return total_loss / self.num_samples
+
 	def update(self, store):
 		if self.num_min_train_samples > len(self.replay_buffer):
 			return
 
-		beta = min(1, 0.4 + 0.6 * (self.envt.num_days_trained / 200.0))
-		experiences, weights, batch_idxes = self.replay_buffer.sample(self.num_samples, beta)
-		weights = torch.tensor(weights, dtype=torch.float32)
-
+		experiences = self.replay_buffer.sample(self.num_samples)
 		total_loss = 0.0
 
-		stops = [i for i in range(0, self.num_samples + 10, 10)]
-
-		for experience_idx, (experience, batch_idx) in enumerate(zip(experiences, batch_idxes)):
+		for experience_idx, experience in enumerate(experiences):
 			experience = deepcopy(experience)
-			w = np.array([weights[experience_idx]] * len(experience.previous_orders))
 			values = self.get_value(experience, use_target = True)
 			decisions = store.select_decisions(values, experience.orders, experience.customers, is_training=False)
 
@@ -142,27 +184,17 @@ class MatchingNeurADP():
 			outputs = self.model(current_inputs)
 
 			loss_function = torch.nn.MSELoss(reduction='none')
-			loss = loss_function(outputs, supervised_targets)
-			weighted_loss = (loss * weights[experience_idx]).mean()
+			loss = loss_function(outputs, supervised_targets).mean()
 
-			total_loss += float(weighted_loss)
+			total_loss += float(loss)
 
 			# Backward pass and optimization
 			self.optimizer.zero_grad()
-			weighted_loss.backward()
+			loss.backward()
 			self.optimizer.step()
 
-			# Update replay buffer weights
-			predicted_values = self.model(current_inputs)
-			loss = float(torch.mean((predicted_values - supervised_targets) ** 2 + 1e-6))
-			self.replay_buffer.update_priorities([batch_idx], [loss])
-
-			if experience_idx in stops:
-				# Soft update NNs
-				self.soft_update()
+		self.soft_update()
 
 		return total_loss / self.num_samples
-
-
 
 
