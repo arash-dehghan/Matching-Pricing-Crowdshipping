@@ -74,7 +74,7 @@ if __name__ == '__main__':
 	parser.add_argument('-horizon_length', '--horizon_length', type=int , default=10 * 60)
 	parser.add_argument('-dead_period', '--dead_period', type=int , default=2 * 60)
 	parser.add_argument('-dt', '--delaytime', type=float, default=120)
-	parser.add_argument('-vehicle_cap', '--capacity', type=int, default=1)
+	parser.add_argument('-vehicle_cap', '--capacity', type=int, default=3)
 	parser.add_argument('-train_days', '--train_days', type=int, default=120)
 	parser.add_argument('-test_days', '--test_days', type=int, default=20)
 	parser.add_argument('-test_every', '--test_every', type=int, default=5)

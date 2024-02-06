@@ -2,6 +2,7 @@ from itertools import combinations, permutations
 import numpy as np
 import docplex.mp.model as cpx
 import cplex
+from copy import deepcopy
 
 class CentralStore():
 	def __init__(self, envt, delay_allowed, car_capacity, train_days):
@@ -33,18 +34,21 @@ class CentralStore():
 				num_orders_served, time_diverted = self._is_feasible_matching(batch, customer)
 				if num_orders_served:
 					label = self._get_label(batch, customer.id)
-					feasible_actions[label] = {'Action Type' : 'Matching', 'Orders' : [order.id for order in batch], 'Customer' : customer.id, 'Time Diverted': time_diverted, 'Number of Orders Served': num_orders_served}
+					feasible_actions[label] = {'Action Type' : 'Matching', 'Orders' : [order.id for order in batch], 'Customer' : customer.id, 'Time Diverted': time_diverted, 'Number of Orders Served': num_orders_served, 'Order Objects': deepcopy(batch), 'Customer Object': deepcopy(customer)}
 		return feasible_actions
 
 	def _get_potential_batchings(self, orders):
 		return [action for size in range(1, self.car_capacity + 1) for action in combinations(orders, size)]
 
-	def _is_feasible_matching(self, batch, customer):
+	def _is_feasible_matching(self, batch, customer, current_time = None):
 		locations, deadlines = {order.destination for order in batch}, self._get_location_deadlines(batch)
 		best_order, best_time = [], float('inf')
+		if current_time is None:
+			current_time = self.envt.current_time
+
 
 		for order in permutations(locations):
-			time, loc = self.envt.current_time, 0
+			time, loc = current_time, 0
 			for next_loc in list(order) + [customer.home_location]:
 				time += self.envt.get_travel_time(loc, next_loc)
 				if (next_loc in locations) and (time > deadlines[next_loc]):
@@ -54,7 +58,7 @@ class CentralStore():
 				if (time < best_time):
 					best_time, best_order = time, order
 
-		time_diverted = best_time - (self.envt.current_time + customer.direct_travel_time)
+		time_diverted = best_time - (current_time + customer.direct_travel_time)
 		return (0, float('inf')) if best_time == float('inf') else (len(batch), time_diverted)
 
 	def _get_location_deadlines(self, batch):
