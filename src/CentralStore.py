@@ -26,6 +26,11 @@ class CentralStore():
 	def _get_remaining_epochs(self, direct_travel_time):
 		assert self.delay_allowed >= direct_travel_time
 		return max(0, (self.delay_allowed - direct_travel_time) // self.envt.epoch_length)
+
+	def get_auxiliary_information(self, orders, customers):
+		num_orders = len(orders)
+		num_customers = len(customers)
+		return [num_orders, num_customers]
 	
 	def get_feasible_actions(self, orders, customers):
 		feasible_actions = {f'Delay_{order.id}' : {'Action Type' : 'Delay', 'Order': order, 'Orders' : [order.id], 'Customer' : -1} for order in orders}

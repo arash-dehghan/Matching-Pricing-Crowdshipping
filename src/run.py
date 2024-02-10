@@ -17,7 +17,7 @@ def run(envt, store, neuradp, set_orders, set_customers, generator, is_training)
 	envt.current_time = envt.start_epoch
 	epochs = int((envt.stop_epoch - envt.start_epoch) / envt.epoch_length)
 	global_order_id, global_customer_id = 0, 0
-	previous_orders = []
+	previous_orders, previous_auxiliary = [], [0,0]
 	set_orders, set_customers = deepcopy(set_orders), deepcopy(set_customers)
 	total_delayed, total_served, total_lost, total_cost = 0, 0, 0, 0
 
@@ -33,11 +33,14 @@ def run(envt, store, neuradp, set_orders, set_customers, generator, is_training)
 		# Combine previous orders with new orders
 		orders = previous_orders + new_orders
 
+		# Extract auxiliary information
+		auxiliary = store.get_auxiliary_information(orders, customers)
+
 		# Get feasible actions for each order
 		feasible_actions = store.get_feasible_actions(orders, customers)
 
 		# Define experience
-		experience = Experience(deepcopy(previous_orders), deepcopy(orders), deepcopy(customers), deepcopy(feasible_actions), envt.current_time)
+		experience = Experience(deepcopy(previous_orders), deepcopy(orders), deepcopy(customers), deepcopy(feasible_actions), deepcopy(auxiliary), deepcopy(previous_auxiliary), envt.current_time)
 
 		# Get values associated with each action
 		values = neuradp.get_value(deepcopy(experience))
@@ -55,6 +58,7 @@ def run(envt, store, neuradp, set_orders, set_customers, generator, is_training)
 
 		# Execute decisions
 		previous_orders, delayed, served, lost, cost = store.execute_decisions(decisions)
+		previous_auxiliary = auxiliary
 
 		total_delayed += delayed
 		total_served += served
@@ -74,7 +78,7 @@ if __name__ == '__main__':
 	parser.add_argument('-horizon_length', '--horizon_length', type=int , default=10 * 60)
 	parser.add_argument('-dead_period', '--dead_period', type=int , default=2 * 60)
 	parser.add_argument('-dt', '--delaytime', type=float, default=120)
-	parser.add_argument('-vehicle_cap', '--capacity', type=int, default=3)
+	parser.add_argument('-vehicle_cap', '--capacity', type=int, default=1)
 	parser.add_argument('-train_days', '--train_days', type=int, default=120)
 	parser.add_argument('-test_days', '--test_days', type=int, default=20)
 	parser.add_argument('-test_every', '--test_every', type=int, default=5)

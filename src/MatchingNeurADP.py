@@ -10,15 +10,15 @@ class NN(nn.Module):
 	def __init__(self, num_destinations, emb_dim = 100):
 		super(NN, self).__init__()
 		self.destination_embed = nn.Embedding(num_destinations, emb_dim)
-		self.fc1 = nn.Linear(3 + emb_dim, 64)
+		self.fc1 = nn.Linear(5 + emb_dim, 64)
 		self.fc2 = nn.Linear(64, 128)
 		self.fc3 = nn.Linear(128, 64)
 		self.output = nn.Linear(64, 1)
 
 	def forward(self, x):
-		current_time, destination, required_time, epochs_remaining = x[:, 0], x[:, 1].long(), x[:, 2], x[:, 3]
+		current_time, destination, required_time, epochs_remaining, num_orders, num_customers = x[:, 0], x[:, 1].long(), x[:, 2], x[:, 3], x[:, 4], x[:, 5]
 		destination_emb = self.destination_embed(destination)
-		combined_input = torch.cat((current_time.unsqueeze(1), destination_emb, required_time.unsqueeze(1), epochs_remaining.unsqueeze(1)), 1)
+		combined_input = torch.cat((current_time.unsqueeze(1), destination_emb, required_time.unsqueeze(1), epochs_remaining.unsqueeze(1), num_orders.unsqueeze(1), num_customers.unsqueeze(1)), 1)
 		x = F.relu(self.fc1(combined_input))
 		x = F.relu(self.fc2(x))
 		x = F.relu(self.fc3(x))
@@ -97,21 +97,24 @@ class MatchingNeurADP():
 				next_time_order.epochs_remaining -= 1
 				delayed_orders[next_time_order.id] = next_time_order
 		next_time = experience.time + self.envt.epoch_length
-		return self._format_nn_input(delayed_orders, next_time)
+		return self._format_nn_input(delayed_orders, experience.auxiliary, next_time)
 
 	def _get_current_state_input(self, experience):
 		orders = {order.id : deepcopy(order) for order in experience.previous_orders}
-		return self._format_nn_input(orders, experience.time)
+		return self._format_nn_input(orders, experience.previous_auxiliary, experience.time)
 
-	def _format_nn_input(self, orders, time):
+	def _format_nn_input(self, orders, auxiliary, time):
 		inputs, orders_used = [], []
+		num_orders, num_customers = auxiliary
 		for order_id, order in orders.items():
 			orders_used.append(order_id)
 			time_input = time / self.envt.stop_epoch
 			destination_input = order.destination
 			deadline_input = order.deadline / self.envt.stop_epoch
 			epochs_remaining_input = order.epochs_remaining / ((self.envt.stop_epoch - self.envt.start_epoch) / self.envt.epoch_length)
-			inputs.append([time_input, destination_input, deadline_input, epochs_remaining_input])
+			num_orders_input = num_orders / 100
+			num_customers_input = num_customers / 100
+			inputs.append([time_input, destination_input, deadline_input, epochs_remaining_input, num_orders_input, num_customers_input])
 		return orders_used, torch.tensor(inputs).float()
 
 	def remember(self, experience):
