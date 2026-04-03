@@ -1,8 +1,12 @@
-# Matching and Pricing for Crowdshipping
+# Joint Matching and Pricing for Crowd-shipping with In-store Customers
 
-This repository contains the code for a Neural Approximate Dynamic Programming (NeurADP) approach to jointly optimizing **order-to-driver matching** and **dynamic pricing** in crowdshipping systems.
+This repository contains the source code accompanying the paper:
 
-The system learns to match incoming delivery orders with available crowdshippers and set compensation multipliers to maximize acceptance probability while minimizing total operational cost. Decisions are made sequentially over a finite time horizon, with neural networks approximating the downstream value of current actions.
+> **Joint Matching and Pricing for Crowd-shipping with In-store Customers**
+> Arash Dehghan, Mucahit Cevik, Merve Bodur, Bissan Ghaddar
+> [[arXiv]](https://arxiv.org/abs/2507.01749)
+
+We study a centralized crowd-shipping system where in-store shoppers serve as delivery couriers. The problem is formulated as a Markov Decision Process that captures stochastic order arrivals and probabilistic offer acceptance. We propose an integrated approach that combines Neural Approximate Dynamic Programming (NeurADP) for order-to-shopper matching with a Deep Double Q-Network for dynamic pricing. The joint strategy achieves up to 6.7% cost savings over NeurADP with fixed pricing and approximately 18% over myopic baselines.
 
 ## Method
 
@@ -94,3 +98,16 @@ Training produces:
 - Matching network weights: `matching_weights_<config>.pth`
 - Pricing network weights: `pricing_weights_<config>.pth`
 - Training and test metrics logged to text files
+
+## Citation
+
+If you use this code in your research, please cite:
+
+```bibtex
+@article{dehghan2025joint,
+  title={Joint Matching and Pricing for Crowd-shipping with In-store Customers},
+  author={Dehghan, Arash and Cevik, Mucahit and Bodur, Merve and Ghaddar, Bissan},
+  journal={arXiv preprint arXiv:2507.01749},
+  year={2025}
+}
+```
