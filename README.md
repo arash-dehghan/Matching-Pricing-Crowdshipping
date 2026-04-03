@@ -36,7 +36,12 @@ data/
     Order.py            # Order data class
     Generator.py        # Data generation utilities
     data.py             # City data loading (travel time matrices)
+    datasets/           # Travel time matrices for Bangalore, Brooklyn, Chicago, Iowa
 ```
+
+## Data
+
+The datasets used in the paper are included in `data/datasets/`. Each subdirectory (Bangalore, Brooklyn, Chicago, Iowa) contains the travel time matrices used to define the delivery environment for that city.
 
 ## Requirements
 
